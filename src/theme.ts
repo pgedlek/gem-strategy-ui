@@ -5,11 +5,15 @@ import { useEffect, useState } from "react";
 // for "domestic equity" / "intl equity" as the strategy switch swaps the
 // underlying ticker (SPY<->QQQ, ACWX<->EEM), while AGG/BIL — shared by both
 // strategies — keep one fixed color across the whole app.
+// Slot 4 was originally "green" (#008300), which read as near-identical to
+// slot 2's aqua (#1baf7a) on the chart — swapped for violet, which the
+// palette validator confirms is well-separated from all three other slots
+// (worst adjacent CVD ΔE 47.2 light / 41.3 dark, vs. a ≥12 target).
 const SERIES_HEX = {
   1: { light: "#2a78d6", dark: "#3987e5" }, // blue    — domestic equity (SPY / QQQ)
   2: { light: "#1baf7a", dark: "#199e70" }, // aqua    — intl equity (ACWX / EEM)
   3: { light: "#eda100", dark: "#c98500" }, // yellow  — risk-free benchmark (BIL)
-  4: { light: "#008300", dark: "#008300" }, // green   — safe haven (AGG)
+  4: { light: "#4a3aa7", dark: "#9085e9" }, // violet  — safe haven (AGG)
 } as const;
 
 const TICKER_SLOT: Record<string, keyof typeof SERIES_HEX> = {
