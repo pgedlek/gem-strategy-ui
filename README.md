@@ -1,0 +1,52 @@
+# GEM Strategy · Web UI
+
+A small React dashboard for the [GEM backend](../backend) — strategy switcher, current signal
+card, and a 12-month momentum chart. Talks to the FastAPI backend directly over REST (no
+backend-for-frontend layer).
+
+## Stack
+
+- [Vite](https://vite.dev/) + React + TypeScript
+- [Tailwind CSS v4](https://tailwindcss.com/) (via `@tailwindcss/vite`, no separate config file)
+- [Recharts](https://recharts.org/) for the momentum chart
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local   # optional — defaults to http://localhost:8000
+```
+
+## Running
+
+Start the backend first (from `../backend`, see its README):
+
+```bash
+python server.py
+```
+
+Then, from this directory:
+
+```bash
+npm run dev
+```
+
+Open the printed local URL (default `http://localhost:5173`). The backend's CORS is already
+open to all origins, so no proxy config is needed.
+
+## Build
+
+```bash
+npm run build     # tsc -b && vite build, output in dist/
+npm run preview   # serve the production build locally
+```
+
+## Notes
+
+- `VITE_API_BASE_URL` (see `.env.example`) points the app at a non-default backend URL.
+- Strategy switching (Classic ↔ Aggressive) refetches `/signal` and `/history/series` for the
+  selected `?strategy=` — each strategy is cached independently on the backend, so the first
+  switch to a strategy you haven't viewed yet will show "freshly computed" while it fetches.
+- Colors are assigned by ETF *role* (domestic equity / intl equity / risk-free / safe haven),
+  not by literal ticker, so AGG/BIL keep the same color across both strategies while the equity
+  legs' colors carry over as SPY↔QQQ and ACWX↔EEM swap in and out. See `src/theme.ts`.
