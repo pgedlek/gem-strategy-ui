@@ -1,6 +1,6 @@
 # GEM Strategy · Web UI
 
-A small React dashboard for the [GEM backend](../backend) — strategy switcher, current signal
+A small React dashboard for the [GEM backend](https://github.com/pgedlek/gem-strategy) — strategy switcher, current signal
 card, and a 12-month momentum chart. Talks to the FastAPI backend directly over REST (no
 backend-for-frontend layer).
 
@@ -19,7 +19,7 @@ cp .env.example .env.local   # optional — defaults to http://localhost:8000
 
 ## Running
 
-Start the backend first (from `../backend`, see its README):
+Start the backend first (from `backend`, see its README):
 
 ```bash
 python server.py
