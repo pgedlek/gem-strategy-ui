@@ -41,6 +41,24 @@ npm run build     # tsc -b && vite build, output in dist/
 npm run preview   # serve the production build locally
 ```
 
+## Deployment (GitHub Pages, free)
+
+`.github/workflows/deploy.yml` builds and publishes `dist/` on every push to `master`. One-time
+setup:
+
+1. Push this repo to GitHub.
+2. In the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Push to `master` (or run the workflow manually from the Actions tab). The site goes live at
+   `https://pgedlek.github.io/<this-repo-name>/`.
+
+The production build reads `VITE_API_BASE_URL` from the committed `.env.production`, pointed at
+the Render-hosted backend (`https://gem-strategy-api.onrender.com` by default — see the
+backend's own README for its deploy steps). If you deploy the backend under a different Render
+service name, update `.env.production` to match before building.
+
+`vite.config.ts` sets `base: './'` (relative asset paths) specifically so the build works under
+GitHub Pages' `/<repo>/` subpath, whatever the repo ends up being named.
+
 ## Notes
 
 - `VITE_API_BASE_URL` (see `.env.example`) points the app at a non-default backend URL.

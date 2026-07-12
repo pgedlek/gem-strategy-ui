@@ -5,10 +5,12 @@ node_modules
 dist
 dist-ssr
 
-# Environment variables — keep the example, ignore anything with real values
+# Environment variables — keep the example and the (non-secret) production
+# API URL, ignore anything else with real/local values
 .env
 .env.*
 !.env.example
+!.env.production
 
 # Logs
 logs
