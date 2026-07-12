@@ -38,6 +38,20 @@ export interface SeriesResponse {
   generated_at: string;
 }
 
+export type PerformancePeriod = "ytd" | "1mo" | "3mo" | "6mo" | "1y" | "3y" | "5y" | "10y" | "max";
+
+export interface PriceHistoryPoint {
+  date: string;
+  price: number;
+}
+
+export interface PerformanceResponse {
+  strategy: StrategyKey;
+  period: PerformancePeriod;
+  series: Record<string, PriceHistoryPoint[]>;
+  generated_at: string;
+}
+
 export interface StrategyCacheStatus {
   cache_populated: boolean;
   cache_date: string | null;
@@ -68,4 +82,11 @@ export function fetchSeries(strategy: StrategyKey, months = 24): Promise<SeriesR
 
 export function fetchHealth(): Promise<HealthResponse> {
   return getJSON(`/health`);
+}
+
+export function fetchPerformance(
+  strategy: StrategyKey,
+  period: PerformancePeriod,
+): Promise<PerformanceResponse> {
+  return getJSON(`/performance?strategy=${strategy}&period=${period}`);
 }
