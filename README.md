@@ -62,9 +62,11 @@ GitHub Pages' `/<repo>/` subpath, whatever the repo ends up being named.
 ## Notes
 
 - `VITE_API_BASE_URL` (see `.env.example`) points the app at a non-default backend URL.
-- Strategy switching (Classic ↔ Aggressive) refetches `/signal` and `/history/series` for the
-  selected `?strategy=` — each strategy is cached independently on the backend, so the first
-  switch to a strategy you haven't viewed yet will show "freshly computed" while it fetches.
+- The signal, momentum chart and 1Y performance load first, each with its own spinner. The full
+  price history then loads in the background, and every period is cut from those two downloads
+  (`src/periods.ts`), so changing period doesn't trigger a request.
+- Responses are reused for 15 minutes per strategy, so switching Classic ↔ Aggressive only
+  fetches a strategy you haven't viewed recently.
 - Colors are assigned by ETF *role* (domestic equity / intl equity / risk-free / safe haven),
   not by literal ticker, so AGG/BIL keep the same color across both strategies while the equity
   legs' colors carry over as SPY↔QQQ and ACWX↔EEM swap in and out. See `src/theme.ts`.

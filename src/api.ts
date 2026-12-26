@@ -72,21 +72,42 @@ async function getJSON<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function fetchSignal(strategy: StrategyKey): Promise<SignalResponse> {
-  return getJSON(`/signal?strategy=${strategy}`);
+// Reuse responses for a while so switching strategy back and forth is instant.
+// Failed requests are dropped, so the next call tries again.
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const cache = new Map<string, { expires: number; response: Promise<unknown> }>();
+
+function getCached<T>(path: string): Promise<T> {
+  const hit = cache.get(path);
+  if (hit && hit.expires > Date.now()) return hit.response as Promise<T>;
+
+  const response = getJSON<T>(path);
+  const entry = { expires: Date.now() + CACHE_TTL_MS, response };
+  cache.set(path, entry);
+  response.catch(() => {
+    if (cache.get(path) === entry) cache.delete(path);
+  });
+  return response;
 }
 
-export function fetchSeries(strategy: StrategyKey, months = 24): Promise<SeriesResponse> {
-  return getJSON(`/history/series?strategy=${strategy}&months=${months}`);
+export function fetchSignal(strategy: StrategyKey): Promise<SignalResponse> {
+  return getCached(`/signal?strategy=${strategy}`);
+}
+
+export function fetchSeries(strategy: StrategyKey): Promise<SeriesResponse> {
+  return getCached(`/history/series?strategy=${strategy}&months=24`);
 }
 
 export function fetchHealth(): Promise<HealthResponse> {
   return getJSON(`/health`);
 }
 
-export function fetchPerformance(
-  strategy: StrategyKey,
-  period: PerformancePeriod,
-): Promise<PerformanceResponse> {
-  return getJSON(`/performance?strategy=${strategy}&period=${period}`);
+/** Last year of prices: loaded first, covers every period up to 1Y. */
+export function fetchYearPerformance(strategy: StrategyKey): Promise<PerformanceResponse> {
+  return getCached(`/performance?strategy=${strategy}&period=1y`);
+}
+
+/** Full price history: loaded in the background, covers the longer periods. */
+export function fetchFullPerformance(strategy: StrategyKey): Promise<PerformanceResponse> {
+  return getCached(`/performance?strategy=${strategy}&period=max`);
 }

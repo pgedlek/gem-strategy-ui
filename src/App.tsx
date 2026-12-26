@@ -1,81 +1,43 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  fetchPerformance,
+  fetchFullPerformance,
   fetchSeries,
   fetchSignal,
+  fetchYearPerformance,
   type PerformancePeriod,
-  type PerformanceResponse,
-  type SeriesResponse,
-  type SignalResponse,
   type StrategyKey,
 } from "./api";
+import { LoadingCard, LoadingOverlay } from "./components/Loading";
 import { MomentumChart } from "./components/MomentumChart";
 import { PerformanceChart } from "./components/PerformanceChart";
 import { PeriodSelector } from "./components/PeriodSelector";
 import { SignalCard } from "./components/SignalCard";
 import { StrategySwitcher } from "./components/StrategySwitcher";
+import { needsFullHistory, slicePeriod } from "./periods";
 import { ink, usePrefersDark } from "./theme";
+import { useLoad } from "./useLoad";
 
 function App() {
   const dark = usePrefersDark();
   const [strategy, setStrategy] = useState<StrategyKey>("classic");
   const [period, setPeriod] = useState<PerformancePeriod>("1y");
 
-  const [signal, setSignal] = useState<SignalResponse | null>(null);
-  const [series, setSeries] = useState<SeriesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const signal = useLoad(fetchSignal, strategy);
+  const series = useLoad(fetchSeries, strategy);
+  const year = useLoad(fetchYearPerformance, strategy);
+  // Full history is large, so it waits until everything visible has loaded.
+  const visibleLoaded = !signal.loading && !series.loading && !year.loading;
+  const full = useLoad(fetchFullPerformance, strategy, visibleLoaded);
 
-  const [performance, setPerformance] = useState<PerformanceResponse | null>(null);
-  const [perfLoading, setPerfLoading] = useState(true);
-  const [perfError, setPerfError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    Promise.all([fetchSignal(strategy), fetchSeries(strategy)])
-      .then(([signalRes, seriesRes]) => {
-        if (cancelled) return;
-        setSignal(signalRes);
-        setSeries(seriesRes);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [strategy]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setPerfLoading(true);
-    setPerfError(null);
-
-    fetchPerformance(strategy, period)
-      .then((res) => {
-        if (cancelled) return;
-        setPerformance(res);
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setPerfError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setPerfLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [strategy, period]);
+  const perf = needsFullHistory(period) ? full : year;
+  // Until the selected period is available, keep the 1Y chart as a backdrop.
+  const perfReady = !perf.loading && perf.data !== null;
+  const perfSource = perfReady ? perf.data : year.data;
+  const shownPeriod = perfReady ? period : "1y";
+  const performance = useMemo(
+    () => perfSource && slicePeriod(perfSource, shownPeriod),
+    [perfSource, shownPeriod],
+  );
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: dark ? "#0d0d0d" : "#f9f9f7" }}>
@@ -92,21 +54,26 @@ function App() {
           <StrategySwitcher value={strategy} onChange={setStrategy} />
         </header>
 
-        {error && (
-          <div
-            role="alert"
-            className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-          >
-            Unable to reach the GEM API: {error}
-          </div>
-        )}
+        <div className="flex flex-col gap-6">
+          {signal.error ? (
+            <ErrorAlert text={`Unable to load the current signal: ${signal.error}`} onRetry={signal.retry} />
+          ) : signal.data ? (
+            <LoadingOverlay loading={signal.loading} text="Loading current signal…">
+              <SignalCard data={signal.data} />
+            </LoadingOverlay>
+          ) : (
+            <LoadingCard text="Loading current signal…" minHeight={420} />
+          )}
 
-        <div
-          className="flex flex-col gap-6 transition-opacity"
-          style={{ opacity: loading && signal ? 0.6 : 1 }}
-        >
-          {signal ? <SignalCard data={signal} /> : !error && <LoadingCard dark={dark} text="Fetching current signal…" />}
-          {series && <MomentumChart data={series} />}
+          {series.error ? (
+            <ErrorAlert text={`Unable to load momentum history: ${series.error}`} onRetry={series.retry} />
+          ) : series.data ? (
+            <LoadingOverlay loading={series.loading} text="Loading momentum history…">
+              <MomentumChart data={series.data} />
+            </LoadingOverlay>
+          ) : (
+            <LoadingCard text="Loading momentum history…" minHeight={406} />
+          )}
         </div>
 
         <div className="mt-6 flex flex-col gap-3">
@@ -117,35 +84,31 @@ function App() {
             <PeriodSelector value={period} onChange={setPeriod} />
           </div>
 
-          {perfError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-            >
-              Unable to load performance data: {perfError}
-            </div>
-          )}
-
-          <div className="transition-opacity" style={{ opacity: perfLoading && performance ? 0.6 : 1 }}>
-            {performance ? (
+          {perf.error ? (
+            <ErrorAlert text={`Unable to load performance data: ${perf.error}`} onRetry={perf.retry} />
+          ) : performance ? (
+            <LoadingOverlay loading={perf.loading} text="Loading price history…">
               <PerformanceChart data={performance} />
-            ) : (
-              !perfError && <LoadingCard dark={dark} text="Fetching price history…" />
-            )}
-          </div>
+            </LoadingOverlay>
+          ) : (
+            <LoadingCard text="Loading price history…" minHeight={406} />
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function LoadingCard({ dark, text }: { dark: boolean; text: string }) {
+function ErrorAlert({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div
-      className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
-      style={{ color: ink("muted", dark) }}
+      role="alert"
+      className="flex items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
     >
-      {text}
+      <span>{text}</span>
+      <button type="button" onClick={onRetry} className="shrink-0 font-medium underline">
+        Try again
+      </button>
     </div>
   );
 }
