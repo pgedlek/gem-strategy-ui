@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Saved } from "./savedResponses";
+
+/** A request that can be run for an arg, optionally with a result saved on an earlier visit. */
+export interface Source<A, T> {
+  load: (arg: A) => Promise<T>;
+  saved?: (arg: A) => Saved<T> | null;
+}
 
 interface Settled<A, T> {
   arg: A;
@@ -7,26 +14,32 @@ interface Settled<A, T> {
 }
 
 export interface Loaded<T> {
-  /** Latest result. While `loading`, this may still belong to the previous arg. */
+  /**
+   * Fresh result for the current arg, else its saved result (`savedAt` set),
+   * else, while `loading`, whatever the previous arg had.
+   */
   data: T | null;
+  /** When `data` was saved, if it comes from an earlier visit. */
+  savedAt: number | null;
   loading: boolean;
   error: string | null;
   retry: () => void;
 }
 
 /**
- * Runs `load(arg)` whenever `arg` changes, ignoring responses that arrive
- * after a newer request has started. `load` must be a stable reference.
+ * Runs `source.load(arg)` whenever `arg` changes, ignoring responses that
+ * arrive after a newer request has started. `source` must be a stable reference.
  * With `enabled: false` the request is held back (and reported as loading).
  */
-export function useLoad<A, T>(load: (arg: A) => Promise<T>, arg: A, enabled = true): Loaded<T> {
+export function useLoad<A, T>(source: Source<A, T>, arg: A, enabled = true): Loaded<T> {
   const [settled, setSettled] = useState<Settled<A, T> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const saved = useMemo(() => source.saved?.(arg) ?? null, [source, arg]);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    load(arg).then(
+    source.load(arg).then(
       (data) => {
         if (!cancelled) setSettled({ arg, data, error: null });
       },
@@ -37,7 +50,7 @@ export function useLoad<A, T>(load: (arg: A) => Promise<T>, arg: A, enabled = tr
     return () => {
       cancelled = true;
     };
-  }, [load, arg, enabled, attempt]);
+  }, [source, arg, enabled, attempt]);
 
   const retry = useCallback(() => {
     setSettled(null);
@@ -45,8 +58,11 @@ export function useLoad<A, T>(load: (arg: A) => Promise<T>, arg: A, enabled = tr
   }, []);
 
   const loading = settled?.arg !== arg;
+  const fresh = loading ? null : settled.data;
+  const useSaved = fresh === null && saved !== null;
   return {
-    data: settled?.data ?? null,
+    data: useSaved ? saved.response : (settled?.data ?? null),
+    savedAt: useSaved ? saved.savedAt : null,
     loading,
     error: loading ? null : settled.error,
     retry,

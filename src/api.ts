@@ -1,3 +1,6 @@
+import { readSaved, writeSaved } from "./savedResponses";
+import type { Source } from "./useLoad";
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
 export type StrategyKey = "classic" | "aggressive";
@@ -77,37 +80,47 @@ async function getJSON<T>(path: string): Promise<T> {
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const cache = new Map<string, { expires: number; response: Promise<unknown> }>();
 
-function getCached<T>(path: string): Promise<T> {
+function getCached<T>(path: string, onDownloaded?: (response: T) => void): Promise<T> {
   const hit = cache.get(path);
   if (hit && hit.expires > Date.now()) return hit.response as Promise<T>;
 
   const response = getJSON<T>(path);
   const entry = { expires: Date.now() + CACHE_TTL_MS, response };
   cache.set(path, entry);
-  response.catch(() => {
+  response.then(onDownloaded, () => {
     if (cache.get(path) === entry) cache.delete(path);
   });
   return response;
 }
 
-export function fetchSignal(strategy: StrategyKey): Promise<SignalResponse> {
-  return getCached(`/signal?strategy=${strategy}`);
+/** Like getCached, and also kept for the next visit. */
+function savedSource<T>(path: (strategy: StrategyKey) => string): Source<StrategyKey, T> {
+  return {
+    load: (strategy) =>
+      getCached<T>(path(strategy), (response) => writeSaved(path(strategy), response)),
+    saved: (strategy) => readSaved<T>(path(strategy)),
+  };
 }
 
-export function fetchSeries(strategy: StrategyKey): Promise<SeriesResponse> {
-  return getCached(`/history/series?strategy=${strategy}&months=24`);
-}
+export const signalSource = savedSource<SignalResponse>((s) => `/signal?strategy=${s}`);
+
+export const seriesSource = savedSource<SeriesResponse>(
+  (s) => `/history/series?strategy=${s}&months=24`,
+);
+
+/** Last year of prices: loaded first, covers every period up to 1Y. */
+export const yearPerformanceSource = savedSource<PerformanceResponse>(
+  (s) => `/performance?strategy=${s}&period=1y`,
+);
+
+/**
+ * Full price history: loaded in the background, covers the longer periods.
+ * Not saved between visits, as it would use a large part of the storage quota.
+ */
+export const fullPerformanceSource: Source<StrategyKey, PerformanceResponse> = {
+  load: (s) => getCached(`/performance?strategy=${s}&period=max`),
+};
 
 export function fetchHealth(): Promise<HealthResponse> {
   return getJSON(`/health`);
-}
-
-/** Last year of prices: loaded first, covers every period up to 1Y. */
-export function fetchYearPerformance(strategy: StrategyKey): Promise<PerformanceResponse> {
-  return getCached(`/performance?strategy=${strategy}&period=1y`);
-}
-
-/** Full price history: loaded in the background, covers the longer periods. */
-export function fetchFullPerformance(strategy: StrategyKey): Promise<PerformanceResponse> {
-  return getCached(`/performance?strategy=${strategy}&period=max`);
 }

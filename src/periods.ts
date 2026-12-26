@@ -20,7 +20,7 @@ function isoDate(year: number, month: number, day: number): string {
 }
 
 /** First date (YYYY-MM-DD) in the period; mirrors the backend's fetch_price_history. */
-export function periodStart(period: PerformancePeriod, today = new Date()): string {
+export function periodStart(period: PerformancePeriod, today: Date): string {
   if (period === "max") return "";
   if (period === "ytd") return isoDate(today.getFullYear(), 0, 1);
   const first = new Date(today.getFullYear(), today.getMonth() - MONTHS_BACK[period]!, 1);
@@ -29,13 +29,17 @@ export function periodStart(period: PerformancePeriod, today = new Date()): stri
   return isoDate(first.getFullYear(), first.getMonth(), Math.min(today.getDate(), lastDay));
 }
 
-/** Cut a longer price history down to one period, without another request. */
+/**
+ * Cut a longer price history down to one period, without another request.
+ * Periods count back from when the data was generated, so a saved response
+ * from an earlier visit still gives full-length periods.
+ */
 export function slicePeriod(
   data: PerformanceResponse,
   period: PerformancePeriod,
-  today = new Date(),
 ): PerformanceResponse {
-  const start = periodStart(period, today);
+  // The API sends UTC timestamps without a timezone suffix.
+  const start = periodStart(period, new Date(data.generated_at.replace(/Z?$/, "Z")));
   const series = Object.fromEntries(
     Object.entries(data.series).map(([ticker, points]) => [
       ticker,

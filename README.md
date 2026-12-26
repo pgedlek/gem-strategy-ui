@@ -67,6 +67,9 @@ GitHub Pages' `/<repo>/` subpath, whatever the repo ends up being named.
   (`src/periods.ts`), so changing period doesn't trigger a request.
 - Responses are reused for 15 minutes per strategy, so switching Classic ↔ Aggressive only
   fetches a strategy you haven't viewed recently.
+- The last signal, momentum and 1Y responses are also saved in `localStorage`, so a return visit
+  shows them (with their date) while fresh data loads. If a response type changes shape, bump the
+  version in `src/savedResponses.ts`.
 - Colors are assigned by ETF *role* (domestic equity / intl equity / risk-free / safe haven),
   not by literal ticker, so AGG/BIL keep the same color across both strategies while the equity
   legs' colors carry over as SPY↔QQQ and ACWX↔EEM swap in and out. See `src/theme.ts`.

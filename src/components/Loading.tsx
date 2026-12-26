@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { formatSavedAt } from "../savedResponses";
 import { ink, usePrefersDark } from "../theme";
 
 // The API's free hosting sleeps when idle and needs about a minute to start.
@@ -61,6 +62,22 @@ export function LoadingOverlay({
           <Spinner text={text} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** Floating note while results from an earlier visit are shown; doesn't shift the page. */
+export function SavedNotice({ savedAt }: { savedAt: number }) {
+  return (
+    <div
+      role="status"
+      className="fixed bottom-4 left-1/2 z-10 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
+    >
+      <span
+        className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+        aria-hidden
+      />
+      Showing saved data from {formatSavedAt(savedAt)}. Updating…
     </div>
   );
 }
